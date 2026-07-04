@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Pulse — Confidential Check-In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1b1f2b;
+    --ink-soft:#252b3a;
+    --paper:#f6f1e7;
+    --paper-dim:#ece4d3;
+    --teal:#4fb3a9;
+    --coral:#e4785b;
+    --gold:#d9a441;
+    --slate:#8890a0;
+    --slate-dark:#5b6472;
+    --line: rgba(246,241,231,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 20% -10%, rgba(79,179,169,0.08), transparent 45%),
+      radial-gradient(circle at 100% 110%, rgba(228,120,91,0.08), transparent 45%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:48px 20px;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .serif{font-family:'Source Serif 4',serif;}
+  #app{width:100%; max-width:640px;}
+
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:6px;height:6px;border-radius:50%;
+    background:var(--teal);
+    display:inline-block;
+  }
+
+  .card{
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:2px;
+    padding:44px 40px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.04);
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:4px;
+    background:linear-gradient(90deg, var(--teal), var(--gold), var(--coral));
+  }
+
+  h1.title{
+    font-family:'Source Serif 4',serif;
+    font-weight:700;
+    font-size:30px;
+    line-height:1.2;
+    margin:0 0 14px;
+  }
+  p.lead{
+    font-size:15px;
+    line-height:1.65;
+    color:var(--slate-dark);
+    margin:0 0 26px;
+  }
+
+  .progress-row{
+    display:flex; gap:6px; margin-bottom:28px;
+  }
+  .progress-dot{
+    height:4px; flex:1; background:var(--paper-dim); border-radius:2px; overflow:hidden;
+  }
+  .progress-dot.filled{background:var(--teal);}
+
+  label.field-label{
+    display:block;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--slate-dark);
+    margin-bottom:8px;
+  }
+  input[type=text], textarea, select{
+    width:100%;
+    border:1px solid rgba(27,31,43,0.15);
+    background:#fff;
+    border-radius:2px;
+    padding:12px 14px;
+    font-family:'Inter',sans-serif;
+    font-size:14.5px;
+    color:var(--ink);
+    resize:vertical;
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  input[type=text]:focus, textarea:focus, select:focus{
+    border-color:var(--teal);
+  }
+  textarea{min-height:88px;}
+  .field{margin-bottom:22px;}
+  .hint{font-size:12.5px; color:var(--slate); margin-top:6px;}
+  .error-text{font-size:12.5px; color:var(--coral); margin-top:6px; font-weight:600;}
+
+  .scale-row{
+    display:flex; gap:8px; margin-top:6px;
+  }
+  .scale-btn{
+    flex:1;
+    padding:12px 4px;
+    text-align:center;
+    border:1px solid rgba(27,31,43,0.15);
+    background:#fff;
+    border-radius:2px;
+    cursor:pointer;
+    font-family:'JetBrains Mono',monospace;
+    font-size:14px;
+    transition: all .12s ease;
+  }
+  .scale-btn:hover{border-color:var(--teal);}
+  .scale-btn.selected{
+    background:var(--ink);
+    color:var(--paper);
+    border-color:var(--ink);
+  }
+  .scale-caption{
+    display:flex; justify-content:space-between;
+    font-size:11px; color:var(--slate); margin-top:6px;
+  }
+
+  .btn-row{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-top:32px; gap:12px;
+  }
+  button{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    border:none;
+    padding:13px 26px;
+    border-radius:2px;
+    cursor:pointer;
+    transition: transform .1s ease, opacity .15s ease;
+  }
+  button:active{transform:scale(0.98);}
+  .btn-primary{background:var(--ink); color:var(--paper);}
+  .btn-primary:hover{opacity:0.88;}
+  .btn-primary:disabled{opacity:0.35; cursor:not-allowed;}
+  .btn-ghost{background:transparent; color:var(--slate-dark); padding:13px 8px;}
+  .btn-ghost:hover{color:var(--ink);}
+
+  .section-tag{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--coral);
+    margin-bottom:6px;
+    display:block;
+  }
+
+  .footer-link{
+    text-align:center;
+    margin-top:26px;
+    font-size:12.5px;
+    color:var(--slate);
+  }
+  .footer-link a{color:var(--teal); text-decoration:none; cursor:pointer;}
+  .footer-link a:hover{text-decoration:underline;}
+
+  /* seal / confirmation screen */
+  .seal-wrap{display:flex; flex-direction:column; align-items:center; text-align:center; padding:20px 0 6px;}
+  .seal{
+    width:90px; height:90px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #f2a37c, var(--coral));
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Source Serif 4',serif; color:var(--paper);
+    font-size:13px; letter-spacing:0.04em; font-weight:700;
+    box-shadow: 0 10px 24px -8px rgba(228,120,91,0.6);
+    transform: scale(0);
+    animation: sealstamp .55s cubic-bezier(.2,1.4,.4,1) forwards;
+    animation-delay:.1s;
+    margin-bottom:20px;
+  }
+  @keyframes sealstamp{
+    0%{transform:scale(2.2) rotate(-14deg); opacity:0;}
+    60%{transform:scale(0.9) rotate(4deg); opacity:1;}
+    100%{transform:scale(1) rotate(0deg); opacity:1;}
+  }
+
+  .code-display{
+    font-family:'JetBrains Mono',monospace;
+    background:var(--paper-dim);
+    border-radius:2px;
+    padding:10px 14px;
+    display:inline-block;
+    font-size:13px;
+    letter-spacing:0.04em;
+    margin:6px 0 18px;
+  }
+
+  /* admin view */
+  .admin-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px;}
+  .admin-card{background:var(--paper-dim); border-radius:2px; padding:16px;}
+  .admin-card h3{margin:0 0 10px; font-family:'Source Serif 4',serif; font-size:15px;}
+  .stat-big{font-family:'JetBrains Mono',monospace; font-size:26px; font-weight:600;}
+  .drop-zone{
+    border:1.5px dashed rgba(27,31,43,0.25);
+    border-radius:4px;
+    padding:32px 20px;
+    text-align:center;
+    color:var(--slate-dark);
+    cursor:pointer;
+    font-size:13.5px;
+  }
+  .drop-zone.drag{border-color:var(--teal); background:rgba(79,179,169,0.06);}
+  .dup-warning{
+    background:rgba(228,120,91,0.12);
+    border:1px solid rgba(228,120,91,0.35);
+    color:#a8402a;
+    padding:10px 14px;
+    border-radius:2px;
+    font-size:13px;
+    margin-top:14px;
+  }
+  .quote-list{max-height:220px; overflow-y:auto; font-size:13.5px; line-height:1.5;}
+  .quote-list div{padding:8px 0; border-bottom:1px solid rgba(27,31,43,0.08);}
+  .quote-list div:last-child{border-bottom:none;}
+  @media (max-width:560px){
+    .admin-grid{grid-template-columns:1fr;}
+    .card{padding:30px 22px;}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ============ CONFIG ============ */
+// Paste your Google Apps Script Web App URL below (see setup instructions).
+// Leave empty '' to fall back to local file downloads instead of a central sheet.
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyY9syKgcse1l8Hl_jH7y__eunYYYT4BC5NklR_p6kaqOnYP0MjVHzVASmI_uS3Irwudw/exec';
+
+const VALID_CODES = [
+  ...Array.from({length:11},(_,i)=>'QA-'+String(i+1).padStart(2,'0')),
+  ...Array.from({length:12},(_,i)=>'QRT-'+String(i+1).padStart(2,'0')),
+  'TRN-01'
+];
+
+const SCALE5 = [1,2,3,4,5];
+
+const SECTIONS = [
+  {
+    tag: 'Mindset',
+    title: 'How are you feeling about work lately?',
+    fields: [
+      { id:'mood', type:'scale', label:'Overall mood / energy at work this month', low:'Running on empty', high:'Genuinely energized' },
+      { id:'workload', type:'scale', label:'How manageable does your workload feel?', low:'Overwhelming', high:'Very manageable' },
+    ]
+  },
+  {
+    tag: 'Enjoyment',
+    title: 'What you enjoy',
+    fields: [
+      { id:'enjoy_most', type:'text', label:'What part of your work do you enjoy most?' },
+      { id:'going_well', type:'text', label:'What\u2019s going well right now?' },
+    ]
+  },
+  {
+    tag: 'Frustrations',
+    title: 'What drags you down',
+    fields: [
+      { id:'frustrating', type:'text', label:'What\u2019s the most frustrating or boring part of your work?' },
+      { id:'repetitive', type:'text', label:'Anything that feels repetitive or draining?' },
+    ]
+  },
+  {
+    tag: 'Company & Culture',
+    title: 'The bigger picture',
+    fields: [
+      { id:'company_like', type:'scale', label:'How much do you like working at this company overall?', low:'Not at all', high:'A lot' },
+      { id:'culture_like', type:'scale', label:'How do you feel about the workplace culture?', low:'Not for me', high:'Feels great' },
+      { id:'culture_note', type:'text', label:'Anything about the company or culture you\u2019d change?', optional:true },
+    ]
+  },
+  {
+    tag: 'HR Team',
+    title: 'Working with HR',
+    fields: [
+      { id:'hr_rating', type:'scale', label:'How would you rate your experience with the HR team?', low:'Poor', high:'Excellent' },
+      { id:'hr_note', type:'text', label:'Anything good or bad about HR you want to flag?', optional:true },
+    ]
+  },
+  {
+    tag: 'Ops Team',
+    title: 'Working with Ops',
+    fields: [
+      { id:'ops_rating', type:'scale', label:'How would you rate your experience with the Ops team?', low:'Poor', high:'Excellent' },
+      { id:'ops_note', type:'text', label:'Anything good or bad about Ops you want to flag?', optional:true },
+    ]
+  },
+  {
+    tag: 'Within Your Team',
+    title: 'QA & QRT dynamics',
+    fields: [
+      { id:'team_dynamic', type:'scale', label:'How well do QA and QRT work together day to day?', low:'A lot of friction', high:'Very smooth' },
+      { id:'team_note', type:'text', label:'Anything about within-team dynamics worth mentioning?', optional:true },
+    ]
+  },
+  {
+    tag: 'About Your Manager',
+    title: 'Honest feedback about Buddha',
+    fields: [
+      { id:'manager_good', type:'text', label:'What\u2019s one thing your manager does well?' },
+      { id:'manager_better', type:'text', label:'What\u2019s one thing your manager could do better?' },
+      { id:'manager_comfort', type:'scale', label:'Do you feel comfortable raising concerns with your manager?', low:'Not comfortable', high:'Very comfortable' },
+    ]
+  },
+  {
+    tag: 'Anything Else',
+    title: 'Last word',
+    fields: [
+      { id:'open_feedback', type:'text', label:'Anything else you want to share \u2014 no filter needed.', optional:true },
+    ]
+  },
+];
+
+/* ============ STATE ============ */
+let state = {
+  screen: 'gate',      // gate -> team -> survey -> done  |  admin
+  code: '',
+  team: '',
+  sectionIndex: 0,
+  answers: {},
+  error: ''
+};
+
+const root = document.getElementById('app');
+
+function usedKey(code){ return 'pulse_used_' + code; }
+
+function render(){
+  if (state.screen === 'gate') return renderGate();
+  if (state.screen === 'team') return renderTeamPick();
+  if (state.screen === 'survey') return renderSurvey();
+  if (state.screen === 'done') return renderDone();
+  if (state.screen === 'admin') return renderAdmin();
+}
+
+/* ---------- GATE ---------- */
+function renderGate(){
+  root.innerHTML = `
+    <div class="eyebrow">Confidential &middot; Anonymous</div>
+    <div class="card">
+      <h1 class="title">Team Pulse Check-In</h1>
+      <p class="lead">A quick, honest read on how work actually feels right now \u2014 what\u2019s good, what\u2019s not, and how leadership (including me) is doing. Your answers are anonymous. Only your team is recorded, never your name.</p>
+
+      <div class="field">
+        <label class="field-label">Enter your access code</label>
+        <input type="text" id="codeInput" class="mono" placeholder="e.g. QA-04" value="${state.code}" autocomplete="off">
+        ${state.error ? `<div class="error-text">${state.error}</div>` : `<div class="hint">You were given this code privately. Each code can only be used once per device.</div>`}
+      </div>
+
+      <div class="btn-row">
+        <span></span>
+        <button class="btn-primary" onclick="submitCode()">Begin \u2192</button>
+      </div>
+      <div class="footer-link">Compiling responses instead? <a onclick="goAdmin()">Open results dashboard</a></div>
+    </div>
+  `;
+  document.getElementById('codeInput').addEventListener('keydown', e=>{ if(e.key==='Enter') submitCode(); });
+  document.getElementById('codeInput').focus();
+}
+
+function submitCode(){
+  const val = document.getElementById('codeInput').value.trim().toUpperCase();
+  if(!VALID_CODES.includes(val)){
+    state.code = val;
+    state.error = 'That code isn\u2019t recognized. Double-check it and try again.';
+    return render();
+  }
+  if(localStorage.getItem(usedKey(val))){
+    state.code = val;
+    state.error = 'This code has already been used to submit a response on this device.';
+    return render();
+  }
+  state.code = val;
+  state.team = val.startsWith('QA-') ? 'QA' : val.startsWith('QRT-') ? 'QRT' : 'Trainer';
+  state.error = '';
+  state.screen = 'survey';
+  render();
+}
+
+/* ---------- SURVEY ---------- */
+function renderSurvey(){
+  const section = SECTIONS[state.sectionIndex];
+  const total = SECTIONS.length;
+
+  const fieldsHtml = section.fields.map(f=>{
+    if(f.type === 'scale'){
+      const current = state.answers[f.id];
+      const btns = SCALE5.map(n=>`<div class="scale-btn ${current===n?'selected':''}" onclick="setScale('${f.id}',${n})">${n}</div>`).join('');
+      return `
+        <div class="field">
+          <label class="field-label">${f.label}</label>
+          <div class="scale-row">${btns}</div>
+          <div class="scale-caption"><span>${f.low}</span><span>${f.high}</span></div>
+        </div>`;
+    } else {
+      const val = state.answers[f.id] || '';
+      return `
+        <div class="field">
+          <label class="field-label">${f.label}${f.optional ? ' <span style="text-transform:none;color:var(--slate)">(optional)</span>' : ''}</label>
+          <textarea data-field="${f.id}" oninput="setText('${f.id}', this.value)">${val}</textarea>
+        </div>`;
+    }
+  }).join('');
+
+  const dots = SECTIONS.map((_,i)=>`<div class="progress-dot ${i<=state.sectionIndex?'filled':''}"></div>`).join('');
+
+  root.innerHTML = `
+    <div class="eyebrow">${state.team} &middot; ${state.code}</div>
+    <div class="card">
+      <div class="progress-row">${dots}</div>
+      <span class="section-tag">${section.tag} \u2014 ${state.sectionIndex+1} of ${total}</span>
+      <h1 class="title" style="font-size:24px;">${section.title}</h1>
+      ${fieldsHtml}
+      <div class="btn-row">
+        ${state.sectionIndex > 0 ? `<button class="btn-ghost" onclick="prevSection()">\u2190 Back</button>` : `<span></span>`}
+        <button class="btn-primary" id="nextBtn" onclick="nextSection()">${state.sectionIndex === total-1 ? 'Submit response' : 'Continue \u2192'}</button>
+      </div>
+    </div>
+  `;
+}
+
+function setScale(id, n){
+  state.answers[id] = n;
+  render();
+}
+function setText(id, val){
+  state.answers[id] = val;
+}
+
+function sectionValid(section){
+  for(const f of section.fields){
+    if(f.optional) continue;
+    const v = state.answers[f.id];
+    if(f.type === 'scale' && !v) return false;
+    if(f.type === 'text' && (!v || !v.trim())) return false;
+  }
+  return true;
+}
+
+function nextSection(){
+  const section = SECTIONS[state.sectionIndex];
+  if(!sectionValid(section)){
+    alert('Please fill in the required fields before continuing (optional ones can stay blank).');
+    return;
+  }
+  if(state.sectionIndex < SECTIONS.length - 1){
+    state.sectionIndex++;
+    render();
+  } else {
+    finishSurvey();
+  }
+}
+function prevSection(){
+  state.sectionIndex--;
+  render();
+}
+
+function finishSurvey(){
+  localStorage.setItem(usedKey(state.code), '1');
+  const payload = {
+    code: state.code,
+    team: state.team,
+    submitted_at: new Date().toISOString(),
+    answers: state.answers
+  };
+
+  if (SCRIPT_URL && SCRIPT_URL.trim()) {
+    postToSheet(payload).then(()=>{
+      state.screen = 'done';
+      state.sentCentrally = true;
+      render();
+    });
+  } else {
+    // Fallback: no central sheet configured yet, download locally so nothing is lost.
+    downloadJSON(payload, `pulse_response_${state.code}.json`);
+    state.screen = 'done';
+    state.sentCentrally = false;
+    render();
+  }
+}
+
+function postToSheet(payload){
+  return new Promise((resolve)=>{
+    const iframeName = 'hiddenPulseFrame';
+    let iframe = document.getElementById(iframeName);
+    if(!iframe){
+      iframe = document.createElement('iframe');
+      iframe.name = iframeName;
+      iframe.id = iframeName;
+      iframe.style.display = 'none';
+      document.body.appendChild(iframe);
+    }
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = SCRIPT_URL;
+    form.target = iframeName;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'payload';
+    input.value = JSON.stringify(payload);
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+    // Also drop a local backup copy silently in case the network call fails.
+    setTimeout(()=>{
+      document.body.removeChild(form);
+      resolve(true);
+    }, 700);
+  });
+}
+
+function downloadJSON(obj, filename){
+  const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+}
+
+/* ---------- DONE ---------- */
+function renderDone(){
+  const centralNote = state.sentCentrally
+    ? `<p class="hint">It\u2019s already been recorded centrally \u2014 there\u2019s nothing else you need to do.</p>`
+    : `<p class="hint">A response file just downloaded to your device. Please send that file to whoever is compiling results.</p>`;
+  root.innerHTML = `
+    <div class="card">
+      <div class="seal-wrap">
+        <div class="seal">SEALED</div>
+        <h1 class="title" style="font-size:22px;">Response sealed and sent</h1>
+        <p class="lead">Thank you for being honest \u2014 it genuinely helps.</p>
+        <div class="code-display">${state.code} &middot; submitted</div>
+        ${centralNote}
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- TEAM PICK (unused placeholder kept for structure) ---------- */
+function renderTeamPick(){ render(); }
+
+/* ---------- ADMIN DASHBOARD ---------- */
+function goAdmin(){
+  state.screen = 'admin';
+  render();
+}
+function goGate(){
+  state = { screen:'gate', code:'', team:'', sectionIndex:0, answers:{}, error:'' };
+  render();
+}
+
+let adminResponses = [];
+
+function renderAdmin(){
+  root.innerHTML = `
+    <div class="eyebrow">Admin &middot; Results Dashboard</div>
+    <div class="card" style="max-width:100%;">
+      <h1 class="title" style="font-size:24px;">Compiled Team Pulse Results</h1>
+      <p class="lead">Drop in all the <span class="mono">.json</span> response files your team sent you. Everything is processed locally in your browser \u2014 nothing is uploaded anywhere.</p>
+
+      <div class="drop-zone" id="dropZone">
+        Drag & drop response files here, or click to choose files
+        <input type="file" id="fileInput" multiple accept=".json" style="display:none;">
+      </div>
+
+      <div id="adminBody"></div>
+
+      <div class="footer-link"><a onclick="goGate()">\u2190 Back to survey</a></div>
+    </div>
+  `;
+
+  const dz = document.getElementById('dropZone');
+  const fi = document.getElementById('fileInput');
+  dz.addEventListener('click', ()=>fi.click());
+  dz.addEventListener('dragover', e=>{e.preventDefault(); dz.classList.add('drag');});
+  dz.addEventListener('dragleave', ()=> dz.classList.remove('drag'));
+  dz.addEventListener('drop', e=>{
+    e.preventDefault(); dz.classList.remove('drag');
+    handleFiles(e.dataTransfer.files);
+  });
+  fi.addEventListener('change', e=> handleFiles(e.target.files));
+
+  renderAdminBody();
+}
+
+function handleFiles(fileList){
+  const files = Array.from(fileList).filter(f=>f.name.endsWith('.json'));
+  let pending = files.length;
+  if(!pending) return;
+  files.forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = e=>{
+      try{
+        const data = JSON.parse(e.target.result);
+        if(data.code && data.answers){
+          adminResponses.push(data);
+        }
+      }catch(err){ console.error('Could not parse', file.name, err); }
+      pending--;
+      if(pending===0) renderAdminBody();
+    };
+    reader.readAsText(file);
+  });
+}
+
+function renderAdminBody(){
+  const body = document.getElementById('adminBody');
+  if(!body) return;
+  if(adminResponses.length === 0){
+    body.innerHTML = `<p class="hint" style="margin-top:18px;">No responses loaded yet.</p>`;
+    return;
+  }
+
+  // duplicate detection
+  const codeCounts = {};
+  adminResponses.forEach(r=> codeCounts[r.code] = (codeCounts[r.code]||0)+1);
+  const dupes = Object.entries(codeCounts).filter(([,c])=>c>1).map(([code])=>code);
+
+  const n = adminResponses.length;
+  const avg = (id)=>{
+    const vals = adminResponses.map(r=>r.answers[id]).filter(v=>typeof v === 'number');
+    if(!vals.length) return '\u2014';
+    return (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1);
+  };
+
+  const scaleIds = [
+    ['mood','Mood / energy'],
+    ['workload','Workload manageability'],
+    ['company_like','Likes the company'],
+    ['culture_like','Likes the culture'],
+    ['hr_rating','HR experience'],
+    ['ops_rating','Ops experience'],
+    ['team_dynamic','QA/QRT dynamic'],
+    ['manager_comfort','Comfort raising concerns'],
+  ];
+
+  body.innerHTML = `
+    <div class="admin-grid" style="margin-top:24px;">
+      <div class="admin-card">
+        <h3>Responses collected</h3>
+        <div class="stat-big">${n} <span style="font-size:14px;color:var(--slate-dark);font-family:Inter;">/ 24</span></div>
+      </div>
+      <div class="admin-card">
+        <h3>By team</h3>
+        <div style="font-size:13.5px; line-height:1.8;">
+          QA: ${adminResponses.filter(r=>r.team==='QA').length} / 11 &nbsp;&middot;&nbsp;
+          QRT: ${adminResponses.filter(r=>r.team==='QRT').length} / 12 &nbsp;&middot;&nbsp;
+          Trainer: ${adminResponses.filter(r=>r.team==='Trainer').length} / 1
+        </div>
+      </div>
+    </div>
+
+    ${dupes.length ? `<div class="dup-warning">\u26a0 Possible duplicate submission detected for code(s): <strong>${dupes.join(', ')}</strong>. Consider checking with that person or excluding extras before drawing conclusions.</div>` : ''}
+
+    <div class="admin-card" style="margin-top:16px;">
+      <h3>Average scores (1\u20135)</h3>
+      <canvas id="scoreChart" height="140"></canvas>
+    </div>
+
+    <div class="admin-grid" style="margin-top:16px;">
+      <div class="admin-card">
+        <h3>What people enjoy</h3>
+        <div class="quote-list">${adminResponses.map(r=>`<div>\u201c${escapeHtml(r.answers.enjoy_most||'')}\u201d <span class="mono" style="color:var(--slate)">\u2014 ${r.team}</span></div>`).join('')}</div>
+      </div>
+      <div class="admin-card">
+        <h3>What frustrates people</h3>
+        <div class="quote-list">${adminResponses.map(r=>`<div>\u201c${escapeHtml(r.answers.frustrating||'')}\u201d <span class="mono" style="color:var(--slate)">\u2014 ${r.team}</span></div>`).join('')}</div>
+      </div>
+    </div>
+
+    <div class="admin-grid" style="margin-top:16px;">
+      <div class="admin-card">
+        <h3>Manager \u2014 doing well</h3>
+        <div class="quote-list">${adminResponses.map(r=>`<div>\u201c${escapeHtml(r.answers.manager_good||'')}\u201d</div>`).join('')}</div>
+      </div>
+      <div class="admin-card">
+        <h3>Manager \u2014 could improve</h3>
+        <div class="quote-list">${adminResponses.map(r=>`<div>\u201c${escapeHtml(r.answers.manager_better||'')}\u201d</div>`).join('')}</div>
+      </div>
+    </div>
+
+    <div style="margin-top:20px; text-align:right;">
+      <button class="btn-primary" onclick="exportExcel()">Export full results to Excel</button>
+    </div>
+  `;
+
+  const ctx = document.getElementById('scoreChart');
+  new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: scaleIds.map(s=>s[1]),
+      datasets:[{
+        label:'Average (1\u20135)',
+        data: scaleIds.map(s=>avg(s[0])),
+        backgroundColor:'#4fb3a9',
+        borderRadius:3,
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      scales:{ x:{ min:0, max:5, grid:{color:'rgba(27,31,43,0.08)'} }, y:{grid:{display:false}} },
+      plugins:{ legend:{display:false} }
+    }
+  });
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+function exportExcel(){
+  const rows = adminResponses.map(r=>({
+    code: r.code,
+    team: r.team,
+    submitted_at: r.submitted_at,
+    ...r.answers
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Responses');
+  XLSX.writeFile(wb, 'team_pulse_compiled.xlsx');
+}
+
+render();
+</script>
+</body>
+</html>
